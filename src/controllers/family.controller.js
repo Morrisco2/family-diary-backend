@@ -7,7 +7,8 @@ import {
     findFamilyByLeaderAndMember,
     getFamilyMembership,
     joinFamily,
-    updateFamilyMemberStatus
+    updateFamilyMemberStatus,
+    cancelFamilyRequest
 } from "../services/family.services.js";
 import { findUserById, updateUser } from "../services/user.services.js";
 import User from "../models/user.model.js";
@@ -258,8 +259,6 @@ const familyController = {
                         family.leader?.id ||
                         family.leader?._id;
 
-                    // Do not send the notification to the requester.
-                    // Only notify the family leader.
                     if (
                         leaderId &&
                         String(leaderId) !== String(id)
@@ -405,6 +404,7 @@ const familyController = {
         }
     },
 
+    // CONFIRM NEW FAMILY MEMBER REQUEST
     confirmNewMember: async (req, res, next) => {
         console.log("confirm new member route hit");
 
@@ -490,6 +490,92 @@ const familyController = {
         }
     },
 
+    rejectNewMember: async (req, res, next) => {
+        console.log('reject family member route hitted');
+
+    },
+
+    cancelRequest: async (req, res, next) => {
+        console.log("Cancel request route hit");
+
+        const { id, username } = req.user || {};
+        const { familyId, familyName } = req.body || {};
+
+        if (!id) {
+            return next(
+                new appError(
+                    "Please log in before cancelling your membership request.",
+                    statusCode.UNAUTHORISED
+                )
+            );
+        }
+
+        if (!familyId || !familyName) {
+            return next(
+                new appError(
+                    "Family ID and family name are required.",
+                    statusCode.BAD_REQUEST
+                )
+            );
+        }
+
+        try {
+            const result = await cancelFamilyRequest({
+                familyId,
+                userId: id,
+                familyName
+            });
+
+            // Family does not exist
+            if (result.notFound) {
+                return next(
+                    new appError(
+                        "The selected family could not be found.",
+                        statusCode.NOT_FOUND
+                    )
+                );
+            }
+
+            // No pending request exists for this user
+            if (result.notPending) {
+                return next(
+                    new appError(
+                        "No pending membership request was found for this family.",
+                        statusCode.CONFLICT
+                    )
+                );
+            }
+
+            if (!result.success) {
+                return next(
+                    new appError(
+                        "Unable to cancel your membership request.",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
+
+            return successResponse(
+                res,
+                {
+                    family: result.family,
+                    deletedNotificationCount:
+                        result.deletedNotificationCount
+                },
+                "Your family membership request has been cancelled successfully."
+            );
+
+        } catch (error) {
+            console.error("Cancel request controller error:", error);
+
+            return next(
+                new appError(
+                    "An internal error occurred while cancelling your membership request.",
+                    statusCode.INTERNAL_SERVER_ERROR
+                )
+            );
+        }
+    },
 
 };
 

@@ -14,7 +14,8 @@ router.post('/create-family',familyMiddleware, familyController.createFamily);
 router.get('/fetch-family', familyController.fetchFamilies)
 router.post('/join-family', familyController.joinFamily);
 router.post('/leader/confirm-member', authorizeRoles('leader', 'admin'), familyController.confirmNewMember)
-router.get("/my-membership", authenticateJWT, familyController.getMyFamilyMembership)
+router.get("/my-membership",  familyController.getMyFamilyMembership);
+router.delete("/cancel-request", familyController.cancelRequest)
 
 
 export default router
