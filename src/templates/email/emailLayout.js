@@ -1,4 +1,4 @@
-import CONFIG from "../../config/config";
+import CONFIG from "../../config/config.js";
 
 const APP_NAME = "Family Diary";
 const APP_COLOR = "#2E5E99";
