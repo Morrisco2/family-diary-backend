@@ -1,4 +1,7 @@
 import Families from "../models/createFamily.model.js";
+import Notification from "../models/notification.model.js";
+import notificationCountSocket from "../utils/notificationCountSocket.js";
+import notificationRemovalSocket from "../utils/notificationRemovalSocket.js";
 
 export const createFamily = async (familyData) => {
     const family = await Families.create(familyData)
@@ -98,31 +101,31 @@ export const joinFamily = async (familyId, userId) => {
 
 
 export const getFamilyMembership = async (userId) => {
-  const families = await Families.find({
-    $or: [
-      {
-        "leader.id": userId
-      },
-      {
-        members: {
-          $elemMatch: {
-            user: userId,
-            status: "approved"
-          }
-        }
-      },
-      {
-        members: {
-          $elemMatch: {
-            user: userId,
-            status: "pending"
-          }
-        }
-      }
-    ]
-  }).select("_id familyName leader members");
+    const families = await Families.find({
+        $or: [
+            {
+                "leader.id": userId
+            },
+            {
+                members: {
+                    $elemMatch: {
+                        user: userId,
+                        status: "approved"
+                    }
+                }
+            },
+            {
+                members: {
+                    $elemMatch: {
+                        user: userId,
+                        status: "pending"
+                    }
+                }
+            }
+        ]
+    }).select("_id familyName leader members");
 
-  return families;
+    return families;
 };
 
 
@@ -234,4 +237,122 @@ export const findFamilyByLeaderAndMember = async (leaderId, senderId) => {
     }).select("_id familyName leader members");
 
     return family;
+};
+
+
+// Cancel a pending family membership request
+export const cancelFamilyRequest = async ({
+    familyId,
+    userId,
+    familyName
+}) => {
+    try {
+        // Find the family and verify its name
+        const family = await Families.findOne({
+            _id: familyId,
+            familyName
+        }).select("familyName leader members");
+
+        if (!family) {
+            return { notFound: true };
+        }
+
+        // Ensure the requesting user has a pending request
+
+        const pendingMember = family.members.find(
+            (member) =>
+                member.user &&
+                member.user.toString() === userId.toString() &&
+                member.status === "pending"
+        );
+
+        if (!pendingMember) {
+            return { notPending: true };
+        }
+
+        // Remove only the requesting user's pending membership record
+        const updatedFamily = await Families.findOneAndUpdate(
+            {
+                _id: familyId,
+                familyName,
+                members: {
+                    $elemMatch: {
+                        user: userId,
+                        status: "pending"
+                    }
+                }
+            },
+            {
+                $pull: {
+                    members: {
+                        user: userId,
+                        status: "pending"
+                    }
+                }
+            },
+            { new: true }
+        ).select("familyName leader");
+
+        // Handle a possible concurrent change to the membership request
+        if (!updatedFamily) {
+            return { notPending: true };
+        }
+
+
+        // Identify the family leader
+        const leaderId = updatedFamily.leader?.id;
+
+        // Delete the membership-request notification sent to the leader
+        let deletedNotificationCount = 0;
+
+        if (leaderId) {
+            const notificationQuery = {
+                recipientType: "individual",
+                user: leaderId,
+                sender: userId,
+                relatedId: familyId,
+                type: "MEMBER_CONFIRMATION",
+                confirmMember: true
+            };
+
+            // Fetch the IDs of notifications to be removed
+            const notificationsToDelete = await Notification.find(
+                notificationQuery
+            ).select("_id").lean();
+
+            const notificationIds = notificationsToDelete.map(
+                (notification) => notification._id
+            );
+
+            // Delete the matching notifications
+            const notificationResult = await Notification.deleteMany(
+                notificationQuery
+            );
+
+            deletedNotificationCount =
+                notificationResult.deletedCount || 0;
+
+            // Notify the leader's notification list to remove these notifications
+            if (deletedNotificationCount > 0 && notificationIds.length > 0) {
+                notificationRemovalSocket(
+                    [leaderId],
+                    notificationIds
+                );
+
+                // Update the leader's unread notification badge
+                notificationCountSocket([leaderId]);
+            }
+        }
+
+
+        return {
+            success: true,
+            family: updatedFamily,
+            deletedNotificationCount
+        };
+
+    } catch (error) {
+        console.error("Cancel family request service error:", error);
+        throw error;
+    }
 };
