@@ -53,6 +53,11 @@ const userSchema = new mongoose.Schema({
     image: {
         type: profilePictureSchema,
         default: null
+    },
+    resetPasswordToken: {
+        type: String,
+        required: false,
+        default: null
     }
 }, { timestamps: true });
 

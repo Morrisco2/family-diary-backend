@@ -12,7 +12,6 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
   dismissNotification,
-  testNotificationForAllUsers,
 } from "../services/notification.services.js";
 
 const controller = {

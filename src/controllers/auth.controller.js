@@ -141,8 +141,8 @@ const authController = {
 
             return successResponse(
                 res,
-                "Registration successful",
                 newUser,
+                "Registration successful",
                 statusCode.CREATED
             );
 
@@ -188,7 +188,7 @@ const authController = {
     login: async (req, res, next) => {
 
         const { email, password } = req.body;
-        
+
 
         if (!email) {
             return next(new appError('Provide email address', statusCode.BAD_REQUEST))
@@ -326,6 +326,25 @@ const authController = {
         } catch (error) {
             return next(error);
         }
+    },
+
+    resetPasswordSendToken: async (req, res, next) => {
+        console.log('reset password send token route hitted');
+        const { email } = req.body
+
+        if (!email) {
+            return next(new appError('email required', statusCode.BAD_REQUEST))
+        }
+
+        try {
+            const user = await findUserByEmail(email)
+            console.log('result fo finding user by email is: ', user);
+
+        } catch (error) {
+            return next(error)
+        }
+
+
     },
 
     // LOGOUT CONTROLLER

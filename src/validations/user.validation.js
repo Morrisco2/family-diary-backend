@@ -37,7 +37,7 @@ export const registerUserSchema = z.object({
             /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/,
             { message: 'Password must include uppercase, lowercase, a number, and a special character.' }
         ),
-        terms: z.string({required_error: 'accept the terms and agree to the privacy policy'})
+    terms: z.string({ required_error: 'accept the terms and agree to the privacy policy' })
 
 });
 
@@ -45,6 +45,10 @@ export const loginUserSchema = z.object({
     email: z.string({ message: 'email is required' }).nonempty({ message: 'email is required' }).email({ message: 'invalid email format' }),
     password: z.string({ message: 'password is required' }).nonempty({ message: 'password is required' })
 
+});
+
+export const resetPasswordSendTokenSchema = z.object({
+    email: z.string({ message: 'email is required' }).nonempty({ message: 'email is required' }).email({ message: 'invalid email format' }),
 })
 
 
