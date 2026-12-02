@@ -77,8 +77,6 @@ const authController = {
 
             const { name, email, phoneNumber, dob, password, terms } = req.body;
 
-            console.log(name, email, phoneNumber, dob, password, terms);
-
             // Validate terms
             if (terms !== "true") {
                 return next(
@@ -190,7 +188,6 @@ const authController = {
     login: async (req, res, next) => {
 
         const { email, password } = req.body;
-        console.log("password and email are: ", password, email);
         
 
         if (!email) {
