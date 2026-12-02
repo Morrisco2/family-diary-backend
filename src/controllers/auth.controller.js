@@ -1,6 +1,5 @@
-import jwt from "jsonwebtoken";
 import crypto from "crypto";
-import RefreshSession from "../models/refreshSession.model.js";
+import jwt from "jsonwebtoken";
 import CONFIG from "../config/config.js";
 import {
     AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, REFRESH_COOKIE_NAME,
@@ -10,6 +9,7 @@ import statusCode from "../constants/statusCode.js";
 import appError from "../exceptions/appError.js";
 import successResponse from "../exceptions/successResponse.js";
 import { generateCsrfToken } from "../middlewares/security/csrfProtection.js";
+import RefreshSession from "../models/refreshSession.model.js";
 import { createUser, findUserByEmail, findUserById } from "../services/user.services.js";
 import { uploadAndSaveImage } from "../utils/imageUtils/ImageUpload.cloudinary.js";
 import encryptPassword from "../utils/passwordUtils/encryptPassword.js";
