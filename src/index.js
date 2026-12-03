@@ -10,12 +10,11 @@ import errorHandler from "./exceptions/errorHandler.js";
 import { doubleCsrfProtection } from "./middlewares/security/csrfProtection.js";
 import { generalApiLimiter } from "./middlewares/security/rateLimiter.js";
 import routes from "./routes/Routes.js";
-import { testNotificationForAllUsers } from "./services/notification.services.js";
 
 // SOCKET.IO DEPENDENCY IMPORT 
 import http from "http";
-import { initializeSocket } from "./config/socket.js";
 import { configurePush } from "./config/push.js";
+import { initializeSocket } from "./config/socket.js";
 import { startBirthdayNotificationScheduler } from "./services/birthdayNotification.scheduler.js";
 
 

@@ -10,10 +10,13 @@ import appError from "../exceptions/appError.js";
 import successResponse from "../exceptions/successResponse.js";
 import { generateCsrfToken } from "../middlewares/security/csrfProtection.js";
 import RefreshSession from "../models/refreshSession.model.js";
-import { createUser, findUserByEmail, findUserById } from "../services/user.services.js";
+import { createUser, findUserByEmail, findUserById, updateUser } from "../services/user.services.js";
 import { uploadAndSaveImage } from "../utils/imageUtils/ImageUpload.cloudinary.js";
 import encryptPassword from "../utils/passwordUtils/encryptPassword.js";
 import verifyPassword from "../utils/passwordUtils/verifyPassword.js";
+import { sendNotificationEmail } from "../services/email.services.js";
+
+import { randomInt } from "node:crypto";
 
 
 const ACCESS_TOKEN_LIFETIME = "1h";
@@ -328,27 +331,94 @@ const authController = {
         }
     },
 
-    resetPasswordSendToken: async (req, res, next) => {
-        console.log('reset password send token route hitted');
-        const { email } = req.body
+    // resetPasswordSendToken: async (req, res, next) => {
+    //     console.log('reset password send token route hitted');
+    //     const { email } = req.body
 
-        if (!email) {
-            return next(new appError('email required', statusCode.BAD_REQUEST))
-        }
+    //     if (!email) {
+    //         return next(new appError('email required', statusCode.BAD_REQUEST))
+    //     }
 
-        try {
-            const user = await findUserByEmail(email)
-            console.log('result fo finding user by email is: ', user);
+    //     try {
+    //         const user = await findUserByEmail(email)
+    //         if (!user) {
+    //             return next(new appError("user not registered!", statusCode.NOT_FOUND))
 
-        } catch (error) {
-            return next(error)
-        }
+    //         }
 
 
-    },
+
+    //     } catch (error) {
+    //         return next(error)
+    //     }
+
+
+    // },
 
     // LOGOUT CONTROLLER
 
+    resetPasswordSendToken: async (req, res, next) => {
+        console.log("reset password send token route hit");
+
+        const { email } = req.body;
+
+        if (!email) {
+            return next(
+                new appError("Email required", statusCode.BAD_REQUEST)
+            );
+        }
+
+        try {
+            // Find the registered user
+            const user = await findUserByEmail(email);
+
+            if (!user) {
+                return next(
+                    new appError(
+                        "User not registered!",
+                        statusCode.NOT_FOUND
+                    )
+                );
+            }
+
+            // Generate a secure six-digit code
+            const resetToken = String( randomInt(0, 1000000) ).padStart(6, "0");
+
+            // Save the code in the user's document
+            const updatedUser = await updateUser({ id: user._id, resetPasswordToken: resetToken,});
+
+            if (!updatedUser) {
+                return next(
+                    new appError(
+                        "Unable to generate password reset token.",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
+
+            await sendNotificationEmail({
+                to: user.email,
+                username: user.name,
+                title: "Password Reset Request",
+                subject: "Family Diary - Password Reset Code",
+                message: `You requested to reset your Family Diary password.
+
+                          Your password reset code is:
+
+                ${resetToken}
+
+                This code expires in 1 hour. If you did not request this password reset, you can safely ignore this email.`,
+                actionText: "Reset Password",
+                actionUrl: `${process.env.CLIENT_URL}/reset-password`,
+            });
+
+            return successResponse(res, "token sent", "Password reset code sent successfully.", )
+
+
+        } catch (error) {
+            return next(error);
+        }
+    },
     logout: async (req, res, next) => {
 
         try {
