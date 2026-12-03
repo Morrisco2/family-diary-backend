@@ -14,7 +14,8 @@ router.post("/refresh",  authController.refresh);
 router.post('/register', authLimiter, uploadImage("image"), authMiddelware.registerMiddleware, authController.register);
 router.post('/login',  authMiddelware.loginMiddleware, authController.login);
 router.post("/logout", authLimiter, authController.logout);
-router.patch("/reset-password/send-token", authMiddelware.resetPasswordSendTokenMiddleware, authController.resetPasswordSendToken )
+router.patch("/reset-password/send-token", authMiddelware.resetPasswordSendTokenMiddleware, authController.resetPasswordSendToken );
+
 
 
 export default router;

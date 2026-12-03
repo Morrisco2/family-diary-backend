@@ -369,7 +369,6 @@ const authController = {
         }
 
         try {
-            // Find the registered user
             const user = await findUserByEmail(email);
 
             if (!user) {
@@ -381,11 +380,20 @@ const authController = {
                 );
             }
 
-            // Generate a secure six-digit code
-            const resetToken = String( randomInt(0, 1000000) ).padStart(6, "0");
+            const resetToken = String(
+                randomInt(0, 1000000)
+            ).padStart(6, "0");
 
-            // Save the code in the user's document
-            const updatedUser = await updateUser({ id: user._id, resetPasswordToken: resetToken,});
+            // Set token expiration to one hour from now
+            const resetTokenExpiresAt = new Date(
+                Date.now() + 60 * 60 * 1000
+            );
+
+            const updatedUser = await updateUser({
+                id: user._id,
+                resetPasswordToken: resetToken,
+                resetPasswordTokenExpiresAt: resetTokenExpiresAt,
+            });
 
             if (!updatedUser) {
                 return next(
@@ -396,24 +404,81 @@ const authController = {
                 );
             }
 
-            await sendNotificationEmail({
-                to: user.email,
-                username: user.name,
-                title: "Password Reset Request",
-                subject: "Family Diary - Password Reset Code",
-                message: `You requested to reset your Family Diary password.
+            try {
+                await sendNotificationEmail({
+                    to: user.email,
+                    username: user.name,
+                    title: "Password Reset Request",
+                    subject: "Family Diary - Password Reset Code",
+                    message: `You requested to reset your Family Diary password.
 
-                          Your password reset code is:
+                    Your password reset code is:
 
-                ${resetToken}
+                    ${resetToken}
 
-                This code expires in 1 hour. If you did not request this password reset, you can safely ignore this email.`,
-                actionText: "Reset Password",
-                actionUrl: `${process.env.CLIENT_URL}/reset-password`,
-            });
+                    This code expires in 1 hour. If you did not request this password reset, you can safely ignore this email.`,
+                    actionText: "Reset Password",
+                    actionUrl: `${process.env.CLIENT_URL}/reset-password`,
+                });
 
-            return successResponse(res, "token sent", "Password reset code sent successfully.", )
+            } catch (emailError) {
+                console.error(
+                    "Password reset email delivery failed:",
+                    emailError
+                );
 
+                // Invalidate the token because the email failed
+                await updateUser({
+                    id: user._id,
+                    resetPasswordToken: "expired",
+                    resetPasswordTokenExpiresAt: null,
+                });
+
+                return next(
+                    new appError(
+                        "Unable to send the password reset email. Please try again later.",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
+
+            // Automatically expire the token after one hour
+            const expirationTimer = setTimeout(async () => {
+                try {
+                    // Find the latest user document
+                    const latestUser = await findUserByEmail(user.email);
+
+                    // Only expire the token if it is still the same token
+                    if (
+                        latestUser &&
+                        latestUser.resetPasswordToken === resetToken
+                    ) {
+                        await updateUser({
+                            id: user._id,
+                            resetPasswordToken: "expired",
+                            resetPasswordTokenExpiresAt: 'expired',
+                        });
+
+                        console.log(
+                            `Password reset token expired for ${user.email}`
+                        );
+                    }
+                } catch (timerError) {
+                    console.error(
+                        "Password reset token expiration failed:",
+                        timerError
+                    );
+                }
+            }, 60 * 60 * 1000);
+
+            // Allow Node.js to exit naturally when appropriate
+            expirationTimer.unref?.();
+
+            return successResponse(
+                res,
+                "token sent",
+                "Password reset code sent successfully."
+            );
 
         } catch (error) {
             return next(error);

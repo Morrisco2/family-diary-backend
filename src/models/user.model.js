@@ -58,6 +58,11 @@ const userSchema = new mongoose.Schema({
         type: String,
         required: false,
         default: null
+    },
+    resetPasswordTokenExpiresAt: {
+        type: Date,
+        required: false,
+        default: null
     }
 }, { timestamps: true });
 
