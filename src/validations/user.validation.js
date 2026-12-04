@@ -48,10 +48,37 @@ export const loginUserSchema = z.object({
 });
 
 export const resetPasswordSendTokenSchema = z.object({
-    email: z.string({ message: 'email is required' }).nonempty({ message: 'email is required' }).email({ message: 'invalid email format' }),
+    email: z.string({ message: 'email is required' }).nonempty({ message: 'email is required' }).email({ message: 'invalid email format' })
 })
 
+export const resetPasswordConfirmTokenSchema = z.object({
+    email: z
+        .string({ message: 'email is required' })
+        .nonempty({ message: 'email is required' })
+        .email({ message: 'invalid email format' }),
 
+    token: z
+        .string({ required_error: "Token is required", invalid_type_error: "Token must be a string" })
+        .min(1, { message: "Token is required" })
+        .length(6, { message: "Token must be six digits" })
+        .regex(/^\d+$/, { message: "Token must contain only numbers" }),
+});
+
+export const createNewPasswordSchema = z.object({
+    password: z
+        .string()
+        .min(8, "Password must be at least 8 characters long")
+        .regex(/[A-Z]/, "Password must contain an uppercase letter")
+        .regex(/[a-z]/, "Password must contain a lowercase letter")
+        .regex(/[0-9]/, "Password must contain a number")
+        .regex(/[^A-Za-z0-9]/, "Password must contain a special character"),
+        
+    email: z
+        .string({ message: 'email is required' })
+        .nonempty({ message: 'email is required' })
+        .email({ message: 'invalid email format' }),
+
+});
 
 export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 export const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];

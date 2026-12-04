@@ -63,6 +63,11 @@ const userSchema = new mongoose.Schema({
         type: Date,
         required: false,
         default: null
+    },
+    requestedPasswordReset:{
+        type:Boolean,
+        required: false,
+        default: false
     }
 }, { timestamps: true });
 
