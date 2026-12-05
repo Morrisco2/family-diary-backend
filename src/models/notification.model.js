@@ -54,6 +54,7 @@ const notificationSchema = new mongoose.Schema(
         "BIRTHDAY_REMINDER",
         "BIRTHDAY_MESSAGE",
         "MEMBER_CONFIRMATION",
+        "MEMBER_REJECTION",
         "FAMILY_INVITATION",
         "FAMILY_UPDATE",
         "APP_ANNOUNCEMENT",

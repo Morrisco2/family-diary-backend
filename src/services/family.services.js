@@ -356,3 +356,52 @@ export const cancelFamilyRequest = async ({
         throw error;
     }
 };
+
+
+
+/**
+ * Find a family membership request and determine its current status.
+ * This service is intended for leader actions such as approval or rejection.
+ */
+export const findFamilyMemberRequest = async (
+    leaderId,
+    familyId,
+    memberId
+) => {
+    const family = await Families.findOne({
+        _id: familyId,
+        "leader.id": leaderId
+    }).select("_id familyName leader members");
+
+    if (!family) {
+        return { notFound: true };
+    }
+
+    const existingMember = family.members?.find(
+        (member) =>
+            member.user &&
+            String(member.user) === String(memberId)
+    );
+
+    if (!existingMember) {
+        return {
+            memberNotFound: true,
+            family
+        };
+    }
+
+    if (existingMember.status !== "pending") {
+        return {
+            alreadyProcessed: true,
+            existingMember,
+            family
+        };
+    }
+
+    return {
+        success: true,
+        family,
+        existingMember,
+        pending: true
+    };
+};

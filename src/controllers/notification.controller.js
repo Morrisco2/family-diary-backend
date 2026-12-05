@@ -28,7 +28,6 @@ const controller = {
         limit,
       });
 
-      console.log("all the notification os this uer and status are: ", notifications);
 
 
       return successResponse(
@@ -44,7 +43,6 @@ const controller = {
   unreadCount: async (req, res, next) => {
     try {
       const count = await getUnreadCount(req.user.id);
-      console.log("the result of unread count is: ", count);
 
       return successResponse(res, { count }, "Unread count fetched");
     } catch (e) {

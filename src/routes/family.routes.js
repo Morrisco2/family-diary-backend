@@ -10,12 +10,13 @@ const router = Router();
 
 // family routes
 router.use(authenticateJWT)
-router.post('/create-family',familyMiddleware, familyController.createFamily);
+router.post('/create-family',familyMiddleware.createFamilyMiddleware, familyController.createFamily);
 router.get('/fetch-family', familyController.fetchFamilies)
-router.post('/join-family', familyController.joinFamily);
-router.post('/leader/confirm-member', authorizeRoles('leader', 'admin'), familyController.confirmNewMember)
+router.post('/join-family', familyMiddleware.joinFamilyMiddleware, familyController.joinFamily);
+router.post('/leader/confirm-member',familyMiddleware.confirmMemberMiddleware, authorizeRoles('leader', 'admin'), familyController.confirmNewMember)
+router.delete("/leader/reject-member", authorizeRoles('leader', 'admin'), familyController.rejectNewMember )
 router.get("/my-membership",  familyController.getMyFamilyMembership);
-router.delete("/cancel-request", familyController.cancelRequest)
+router.delete("/cancel-request", familyMiddleware.cancelRequestMiddleware, familyController.cancelRequest)
 
 
 export default router

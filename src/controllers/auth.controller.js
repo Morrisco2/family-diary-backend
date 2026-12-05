@@ -404,43 +404,43 @@ const authController = {
                 );
             }
 
-            // try {
-            //     await sendNotificationEmail({
-            //         to: user.email,
-            //         username: user.name,
-            //         title: "Password Reset Request",
-            //         subject: "Family Diary - Password Reset Code",
-            //         message: `You requested to reset your Family Diary password.
+            try {
+                await sendNotificationEmail({
+                    to: user.email,
+                    username: user.name,
+                    title: "Password Reset Request",
+                    subject: "Family Diary - Password Reset Code",
+                    message: `You requested to reset your Family Diary password.
 
-            //         Your password reset code is:
+                    Your password reset code is:
 
-            //         ${resetToken}
+                    ${resetToken}
 
-            //         This code expires in 1 hour. If you did not request this password reset, you can safely ignore this email.`,
-            //         actionText: "Reset Password",
-            //         actionUrl: `${process.env.CLIENT_URL}/reset-password`,
-            //     });
+                    This code expires in 1 hour. If you did not request this password reset, you can safely ignore this email.`,
+                    actionText: "Reset Password",
+                    actionUrl: `${process.env.CLIENT_URL}/reset-password`,
+                });
 
-            // } catch (emailError) {
-            //     console.error(
-            //         "Password reset email delivery failed:",
-            //         emailError
-            //     );
+            } catch (emailError) {
+                console.error(
+                    "Password reset email delivery failed:",
+                    emailError
+                );
 
-            //     // Invalidate the token because the email failed
-            //     await updateUser({
-            //         id: user._id,
-            //         resetPasswordToken: "expired",
-            //         resetPasswordTokenExpiresAt: null,
-            //     });
+                // Invalidate the token because the email failed
+                await updateUser({
+                    id: user._id,
+                    resetPasswordToken: "expired",
+                    resetPasswordTokenExpiresAt: null,
+                });
 
-            //     return next(
-            //         new appError(
-            //             "Unable to send the password reset email. Please try again later.",
-            //             statusCode.INTERNAL_SERVER_ERROR
-            //         )
-            //     );
-            // }
+                return next(
+                    new appError(
+                        "Unable to send the password reset email. Please try again later.",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
 
             // Automatically expire the token after one hour
             const expirationTimer = setTimeout(async () => {
@@ -559,7 +559,7 @@ const authController = {
                     return next(new appError('setting password request status failed', statusCode.INTERNAL_SERVER_ERROR))
                 }
 
-                return successResponse(res, {requestResetStatus:true}, 'password reset request successful, create a new password')
+                return successResponse(res, { requestResetStatus: true }, 'password reset request successful, create a new password')
             } catch (error) {
                 return next(error);
             }
@@ -569,22 +569,22 @@ const authController = {
         }
     },
 
-    createNewPassword: async (req, res, next)=>{
+    createNewPassword: async (req, res, next) => {
         console.log('create new password route hitted');
-        const {password, email} = req. body
-        
+        const { password, email } = req.body
+
         if (!password) {
             return next(new appError('password missing', statusCode.BAD_REQUEST))
         }
-        
+
         if (!email) {
             return next(new appError('email missing in the request', statusCode.BAD_REQUEST))
         }
-        
+
 
         try {
             const user = await findUserByEmail(email)
-            
+
             if (!user) {
                 return next(new appError('user not registered', statusCode.NOT_FOUND))
             }
@@ -594,13 +594,13 @@ const authController = {
             }
 
             const hashedPassword = await encryptPassword(password);
-            
+
             try {
                 const newPassword = await updateUser({
                     id: user._id,
                     password: hashedPassword,
-                    requestedPasswordReset:false,
-                    resetPasswordTokenExpiresAt:null,
+                    requestedPasswordReset: false,
+                    resetPasswordTokenExpiresAt: null,
                     resetPasswordToken: null
                 })
 
@@ -612,12 +612,12 @@ const authController = {
             } catch (error) {
                 return next(error)
             }
-            
-            
+
+
         } catch (error) {
             return next(error)
         }
-        
+
     },
 
     logout: async (req, res, next) => {

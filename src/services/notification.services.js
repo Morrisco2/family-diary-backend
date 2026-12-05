@@ -530,3 +530,43 @@ export const testNotificationForAllUsers = async ({
 };
 
 
+
+export const updateNotificationConfirmMember = async ({
+  notificationId,
+  leaderId,
+  senderId,
+  familyId
+}) => {
+  if (!mongoose.Types.ObjectId.isValid(notificationId)) {
+    return { invalidId: true };
+  }
+
+  const notification = await Notification.findOneAndUpdate(
+    {
+      _id: notificationId,
+      recipientType: "individual",
+      user: leaderId,
+      sender: senderId,
+      relatedId: familyId,
+      type: "MEMBER_CONFIRMATION",
+      confirmMember: true
+    },
+    {
+      $set: {
+        confirmMember: false
+      }
+    },
+    {
+      returnDocument: "after"
+    }
+  ).lean();
+
+  if (!notification) {
+    return { notFound: true };
+  }
+
+  return {
+    success: true,
+    notification
+  };
+};
