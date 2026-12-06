@@ -24,6 +24,10 @@ export const registerUserSchema = z.object({
     dob: z
         .string({ required_error: 'date of birth is required' })
         .nonempty({ message: 'date of birth is required' }),
+    
+    gender: z
+        .string({ required_error: 'gender is required' })
+        .nonempty({ message: 'gender is required' }),
 
     role: z
         .string({ message: 'role must contain letters only' }).default('user')
