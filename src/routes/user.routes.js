@@ -5,10 +5,10 @@ import userMiddleware from "../middlewares/user.middleware.js";
 
 const router = Router();
 
-
-router.get('/user-data', authenticateJWT, userController.fetchProfileData);
-router.get("/my-profile", authenticateJWT, userController.myProfile);
-router.put("/edit-profile", authenticateJWT, userMiddleware.editProfile, userController.editProfile)
-
+router.use(authenticateJWT)
+router.get('/user-data', userController.fetchProfileData);
+router.get("/my-profile", userController.myProfile);
+router.put("/edit-profile", userMiddleware.editProfile, userController.editProfile)
+router.post("/support", userMiddleware.contactSupport, userController.contactSupport)
 
 export default router

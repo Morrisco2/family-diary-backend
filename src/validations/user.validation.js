@@ -24,7 +24,7 @@ export const registerUserSchema = z.object({
     dob: z
         .string({ required_error: 'date of birth is required' })
         .nonempty({ message: 'date of birth is required' }),
-    
+
     gender: z
         .string({ required_error: 'gender is required' })
         .nonempty({ message: 'gender is required' }),
@@ -76,7 +76,7 @@ export const createNewPasswordSchema = z.object({
         .regex(/[a-z]/, "Password must contain a lowercase letter")
         .regex(/[0-9]/, "Password must contain a number")
         .regex(/[^A-Za-z0-9]/, "Password must contain a special character"),
-        
+
     email: z
         .string({ message: 'email is required' })
         .nonempty({ message: 'email is required' })
@@ -94,3 +94,38 @@ export const imageValidationSchema = z.object({
     })
 });
 
+
+// USER PROFILE EDITING
+export const editProfileSchema = z.object({
+    newName: z
+        .string({ required_error: 'name is required' })
+        .trim()
+        .nonempty({ message: 'name is required' })
+        .min(3, { message: 'name must be at least 3 characters long' })
+        .regex(/^[A-Za-z\s]+$/, { message: 'name must contain letters only' }),
+
+    newEmail: z
+        .string({ required_error: 'email is required' })
+        .trim()
+        .nonempty({ message: 'email is required' })
+        .email({ message: 'Invalid email format' }),
+
+    newPhoneNumber: z
+        .string({ required_error: 'Phone number is required' })
+        .trim()
+        .min(1, { message: 'Phone number is required' })
+        .regex(/^\+[1-9]\d{7,14}$/, {
+            message: 'Enter a valid full phone number, including country code',
+        }),
+    newDob: z
+        .string({ required_error: 'date of birth is required' })
+        .nonempty({ message: 'date of birth is required' }),
+})
+
+export const contactSupportSchema = z.object({
+    message: z
+        .string({ required_error: "Message is required" })
+        .trim()
+        .min(10, "Message must be at least 10 characters")
+        .max(2000, "Message cannot exceed 2000 characters"),
+})

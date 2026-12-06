@@ -59,6 +59,7 @@ const notificationSchema = new mongoose.Schema(
         "FAMILY_UPDATE",
         "APP_ANNOUNCEMENT",
         "GENERAL",
+        "SUPPORT_REQUEST"
       ],
     },
     relatedId: {
