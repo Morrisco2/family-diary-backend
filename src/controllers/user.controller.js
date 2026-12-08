@@ -327,19 +327,14 @@ const userController = {
                 cloudinary_id: cloudinaryResult.cloudinary_id,
             };
 
-            // Update user's profile image in the database
-            const updatedUser = await User.findByIdAndUpdate(
+            const updateData = {
+                image: profilePictureData
+            }
+
+            const updatedUser = await updateUser({
                 id,
-                {
-                    $set: {
-                        image: profilePictureData,
-                    },
-                },
-                {
-                    new: true,
-                    runValidators: true,
-                }
-            ).select("-password");
+                ...updateData,
+            });
 
             if (!updatedUser) {
                 return next(
