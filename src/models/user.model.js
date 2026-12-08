@@ -39,6 +39,16 @@ const userSchema = new mongoose.Schema({
     },
     dob: { type: String, required: true, trim: true },
     timezone: { type: String, default: "UTC", trim: true },
+    gender: {
+        type: String,
+        trim: true,
+        lowercase: true,
+        default: null,
+        enum: {
+            values: ["male", "female", "non-binary", "other", "prefer-not-to-say", null],
+            message: "{VALUE} is not a valid gender.",
+        },
+    },
     role: {
         type: String,
         enum: ["user", "leader", "admin"],

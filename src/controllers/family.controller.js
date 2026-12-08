@@ -1,18 +1,19 @@
 import statusCode from "../constants/statusCode.js";
 import appError from "../exceptions/appError.js";
 import successResponse from "../exceptions/successResponse.js";
+import User from "../models/user.model.js";
 import {
+    cancelFamilyRequest,
     createFamily,
     fetchFamilies,
     findFamilyByLeaderAndMember,
     getFamilyMembership,
     joinFamily,
     updateFamilyMemberStatus,
-    cancelFamilyRequest
+    findFamilyMemberRequest
 } from "../services/family.services.js";
+import { createIndividualNotification, updateNotificationConfirmMember } from "../services/notification.services.js";
 import { findUserById, updateUser } from "../services/user.services.js";
-import User from "../models/user.model.js";
-import { createIndividualNotification } from "../services/notification.services.js";
 import sendAppNotificationEmail from "../utils/emailHelpers.js";
 
 
@@ -158,6 +159,170 @@ const familyController = {
 
 
     // JOIN FAMILY CONTROLLER
+    // joinFamily: async (req, res, next) => {
+    //     console.log("This is the join family controller");
+
+    //     const { familyId } = req.body;
+    //     const { id } = req.user || {};
+
+    //     if (!familyId) {
+    //         return next(
+    //             new appError(
+    //                 "Please select a family to join",
+    //                 statusCode.BAD_REQUEST
+    //             )
+    //         );
+    //     }
+
+    //     if (!id) {
+    //         return next(
+    //             new appError(
+    //                 "Make sure you are logged in before joining a family",
+    //                 statusCode.UNAUTHORISED
+    //             )
+    //         );
+    //     }
+
+    //     try {
+    //         const result = await joinFamily(familyId, id);
+
+    //         // Family does not exist
+    //         if (result.notFound) {
+    //             return next(
+    //                 new appError(
+    //                     "The family you are trying to join could not be found",
+    //                     statusCode.NOT_FOUND
+    //                 )
+    //             );
+    //         }
+
+    //         // User already has a membership record
+    //         if (result.existingMember) {
+    //             const { status } = result.existingMember;
+
+    //             if (status === "approved") {
+    //                 return next(
+    //                     new appError(
+    //                         "You are already a member of this family",
+    //                         statusCode.CONFLICT
+    //                     )
+    //                 );
+    //             }
+
+    //             if (status === "pending") {
+    //                 return next(
+    //                     new appError(
+    //                         "Your request to join this family is already pending approval. Please wait for the family administrator to review your request.",
+    //                         statusCode.CONFLICT
+    //                     )
+    //                 );
+    //             }
+
+    //             if (status === "rejected") {
+    //                 return next(
+    //                     new appError(
+    //                         "Your previous request to join this family was declined. Please contact the family administrator for further assistance.",
+    //                         statusCode.FORBIDDEN
+    //                     )
+    //                 );
+    //             }
+
+    //             return next(
+    //                 new appError(
+    //                     "You already have a membership record for this family",
+    //                     statusCode.CONFLICT
+    //                 )
+    //             );
+    //         }
+
+    //         if (result.failed || !result.family) {
+    //             return next(
+    //                 new appError(
+    //                     "Unable to process your request to join this family. Please try again.",
+    //                     statusCode.INTERNAL_SERVER_ERROR
+    //                 )
+    //             );
+    //         }
+
+    //         // The join request has been successfully submitted.
+    //         // Retrieve the requesting user's actual details.
+    //         try {
+    //             const requestingUser = await findUserById(id);
+
+    //             if (!requestingUser) {
+    //                 console.error(
+    //                     "Unable to retrieve requesting user details for notification."
+    //                 );
+    //             } else {
+    //                 const family = result.family;
+
+    //                 const leaderId =
+    //                     family.leader?.id ||
+    //                     family.leader?._id;
+
+    //                 if (
+    //                     leaderId &&
+    //                     String(leaderId) !== String(id)
+    //                 ) {
+    //                     const requesterName =
+    //                         requestingUser.username ||
+    //                         requestingUser.name ||
+    //                         [
+    //                             requestingUser.firstName,
+    //                             requestingUser.lastName
+    //                         ].filter(Boolean).join(" ") ||
+    //                         "A user";
+
+    //                     const familyName =
+    //                         family.familyName || "your family";
+
+    //                     await createIndividualNotification({
+    //                         userId: leaderId,
+    //                         senderId: id,
+    //                         title: "New Family Membership Request",
+    //                         text: `${requesterName} wants to join ${familyName}. Please review this membership request and either reject or confirm the request using the buttons below.`,
+    //                         type: "MEMBER_CONFIRMATION",
+    //                         relatedId: family._id,
+    //                         confirmMember: true
+    //                     });
+
+    //                     console.log(
+    //                         "Membership request notification sent to family leader."
+    //                     );
+    //                 } else {
+    //                     console.error(
+    //                         "Family leader ID unavailable or matches the requesting user."
+    //                     );
+    //                 }
+    //             }
+
+    //         } catch (notificationError) {
+    //             // Do not undo the membership request if notification delivery fails.
+    //             console.error(
+    //                 "Membership request notification error:",
+    //                 notificationError.message
+    //             );
+    //         }
+
+    //         return successResponse(
+    //             res,
+    //             result.family,
+    //             "Your request to join this family has been submitted successfully"
+    //         );
+
+    //     } catch (error) {
+    //         console.error("Join family controller error:", error);
+
+    //         return next(
+    //             new appError(
+    //                 "An internal error occurred while processing your request",
+    //                 statusCode.INTERNAL_SERVER_ERROR
+    //             )
+    //         );
+    //     }
+    // },
+
+
     joinFamily: async (req, res, next) => {
         console.log("This is the join family controller");
 
@@ -275,11 +440,18 @@ const familyController = {
                         const familyName =
                             family.familyName || "your family";
 
+                        const notificationTitle =
+                            "New Family Membership Request";
+
+                        const notificationMessage =
+                            `${requesterName} wants to join ${familyName}. Please review this membership request and either reject or confirm the request using the buttons below.`;
+
+                        // Send the in-app notification first.
                         await createIndividualNotification({
                             userId: leaderId,
                             senderId: id,
-                            title: "New Family Membership Request",
-                            text: `${requesterName} wants to join ${familyName}. Please review this membership request and either reject or confirm the request using the buttons below.`,
+                            title: notificationTitle,
+                            text: notificationMessage,
                             type: "MEMBER_CONFIRMATION",
                             relatedId: family._id,
                             confirmMember: true
@@ -288,6 +460,41 @@ const familyController = {
                         console.log(
                             "Membership request notification sent to family leader."
                         );
+
+                        // Send the email notification in the background.
+                        // The controller does not wait for email delivery.
+                        findUserById(leaderId)
+                            .then((leader) => {
+                                if (!leader) {
+                                    console.error(
+                                        "Unable to retrieve family leader for email notification."
+                                    );
+                                    return;
+                                }
+
+                                return sendAppNotificationEmail({
+                                    recipient: leader,
+
+                                    notification: {
+                                        title: notificationTitle,
+                                        message: `${requesterName} wants to join ${familyName}. Please review this membership request and either reject or confirm the request through your family diary dashboard notification`,
+
+                                    },
+
+                                    actionText: "Review Membership Request",
+
+                                    actionUrl: `${process.env.CLIENT_URL}/dashboard/notification`,
+
+                                    familyName
+                                });
+                            })
+                            .catch((emailError) => {
+                                console.error(
+                                    "Membership request email notification failed:",
+                                    emailError.message
+                                );
+                            });
+
                     } else {
                         console.error(
                             "Family leader ID unavailable or matches the requesting user."
@@ -320,6 +527,7 @@ const familyController = {
             );
         }
     },
+
 
 
     // CHECK IF USER IS A MEMBER OF A FAMILY
@@ -409,17 +617,13 @@ const familyController = {
         console.log("confirm new member route hit");
 
         const { id } = req.user;
-        const { senderId } = req.body;
-
-
-
-        console.log("Leader ID:", id);
-        console.log("Sender ID:", senderId);
-
+        const { senderId, notificationId } = req.body;
 
         try {
-
-            const family = await findFamilyByLeaderAndMember(id, senderId);
+            const family = await findFamilyByLeaderAndMember(
+                id,
+                senderId
+            );
 
             if (!family) {
                 return next(
@@ -429,7 +633,21 @@ const familyController = {
                     )
                 );
             }
-            console.log('the result of finding by leader and member is: ', family);
+
+            const existingMember = family.members?.find(
+                (member) =>
+                    member.user &&
+                    String(member.user) === String(senderId)
+            );
+
+            if (existingMember?.status === "approved") {
+                return next(
+                    new appError(
+                        "This member has already been approved and is part of your family.",
+                        statusCode.CONFLICT
+                    )
+                );
+            }
 
             const updateStatus = await updateFamilyMemberStatus(
                 family._id,
@@ -437,21 +655,51 @@ const familyController = {
                 "approved"
             );
 
-            console.log('the result of updating family member status is: ', updateStatus);
-
-
             if (
                 !updateStatus ||
                 updateStatus.invalidAction ||
                 updateStatus.notFound ||
                 updateStatus.memberNotFound ||
-                updateStatus.alreadyProcessed
+                updateStatus.alreadyProcessed ||
+                !updateStatus.approved
             ) {
                 return next(
                     new appError(
                         updateStatus?.message || "Unable to approve member",
                         statusCode.BAD_REQUEST
                     )
+                );
+            }
+
+            // Update the membership-confirmation notification
+            // only after the membership approval succeeds.
+            try {
+                if (notificationId) {
+                    const notificationResult =
+                        await updateNotificationConfirmMember({
+                            notificationId,
+                            leaderId: id,
+                            senderId,
+                            familyId: family._id
+                        });
+
+                    if (!notificationResult.success) {
+                        console.error(
+                            "Unable to update membership notification:",
+                            notificationResult
+                        );
+                    }
+                } else {
+                    console.error(
+                        "Notification ID was not provided for membership approval."
+                    );
+                }
+
+            } catch (notificationError) {
+                // Notification failure must not undo membership approval.
+                console.error(
+                    "Failed to update membership notification:",
+                    notificationError.message
                 );
             }
 
@@ -475,7 +723,7 @@ const familyController = {
                     );
 
                 } catch (emailError) {
-                    // Email failure must not undo membership approval
+                    // Email failure must not undo membership approval.
                     console.error(
                         "Failed to send approval email:",
                         emailError.message
@@ -483,17 +731,324 @@ const familyController = {
                 }
             }
 
-            return successResponse(res, updateStatus, "Member approved successfully", statusCode.success);
+            return successResponse(
+                res,
+                updateStatus,
+                "Member approved successfully",
+                statusCode.success
+            );
 
         } catch (error) {
             return next(error);
         }
     },
 
-    rejectNewMember: async (req, res, next) => {
-        console.log('reject family member route hitted');
 
+    rejectNewMember: async (req, res, next) => {
+        console.log("Reject family member route hit");
+
+        const { id } = req.user || {};
+        const { familyId, memberId } = req.body || {};
+
+        if (!id) {
+            return next(
+                new appError(
+                    "Please log in before rejecting a membership request.",
+                    statusCode.UNAUTHORISED
+                )
+            );
+        }
+
+        if (!familyId || !memberId) {
+            return next(
+                new appError(
+                    "Family ID and member ID are required.",
+                    statusCode.BAD_REQUEST
+                )
+            );
+        }
+
+        if (String(id) === String(memberId)) {
+            return next(
+                new appError(
+                    "You cannot reject your own membership request.",
+                    statusCode.BAD_REQUEST
+                )
+            );
+        }
+
+        try {
+            // Use the service to retrieve the family and
+            // determine the membership request's current status.
+            const membershipResult = await findFamilyMemberRequest(
+                id,
+                familyId,
+                memberId
+            );
+
+            if (membershipResult.notFound) {
+                return next(
+                    new appError(
+                        "Family or membership request not found.",
+                        statusCode.NOT_FOUND
+                    )
+                );
+            }
+
+            if (membershipResult.memberNotFound) {
+                return next(
+                    new appError(
+                        "No membership record was found for this user.",
+                        statusCode.NOT_FOUND
+                    )
+                );
+            }
+
+            if (membershipResult.alreadyProcessed) {
+                const existingMember =
+                    membershipResult.existingMember;
+
+                if (existingMember?.status === "approved") {
+                    return next(
+                        new appError(
+                            "This member has already been approved and cannot be rejected as a pending request.",
+                            statusCode.CONFLICT
+                        )
+                    );
+                }
+
+                return next(
+                    new appError(
+                        "This membership request has already been processed.",
+                        statusCode.CONFLICT
+                    )
+                );
+            }
+
+            if (!membershipResult.success || !membershipResult.pending) {
+                return next(
+                    new appError(
+                        "Unable to verify this membership request.",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
+
+            const family = membershipResult.family;
+
+            // Retrieve the family name from the database.
+            const familyName = family.familyName || "the family";
+
+
+            const result = await cancelFamilyRequest({
+                familyId: family._id,
+                userId: memberId,
+                familyName
+            });
+
+            if (result.notFound) {
+                return next(
+                    new appError(
+                        "The family or membership request could not be found.",
+                        statusCode.NOT_FOUND
+                    )
+                );
+            }
+
+            if (result.notPending) {
+                return next(
+                    new appError(
+                        "This membership request has already been processed.",
+                        statusCode.CONFLICT
+                    )
+                );
+            }
+
+            if (!result.success) {
+                return next(
+                    new appError(
+                        "Unable to reject this membership request. Please try again.",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
+
+            // Retrieve the rejected user's details.
+            const rejectedUser = await findUserById(memberId);
+
+            if (rejectedUser) {
+                const leader = await findUserById(id);
+
+                const leaderName =
+                    leader?.username ||
+                    leader?.name ||
+                    "The family leader";
+
+                const notificationTitle =
+                    "Family Membership Request Rejected";
+
+                const notificationMessage =
+                    `${leaderName} has rejected your request to join ${familyName}. You may contact the family leader for further information.`;
+
+                // Send the in-app notification to the rejected user.
+                try {
+                    await createIndividualNotification({
+                        userId: memberId,
+                        senderId: id,
+                        title: notificationTitle,
+                        text: notificationMessage,
+                        type: "MEMBER_REJECTION",
+                        relatedId: family._id
+                    });
+
+                    console.log(
+                        "Membership rejection notification sent to user."
+                    );
+
+                } catch (notificationError) {
+                    console.error(
+                        "Membership rejection in-app notification failed:",
+                        notificationError.message
+                    );
+                }
+
+                sendAppNotificationEmail({
+                    recipient: rejectedUser,
+
+                    notification: {
+                        title: notificationTitle,
+                        message: notificationMessage
+                    },
+
+                    actionText: "View Family Notifications",
+
+                    actionUrl: `${process.env.CLIENT_URL}/dashboard/notification`,
+
+                    familyName
+                })
+                    .catch((emailError) => {
+                        console.error(
+                            "Membership rejection email failed:",
+                            emailError.message
+                        );
+                    });
+
+            } else {
+                console.error(
+                    "Unable to retrieve rejected user details for notification."
+                );
+            }
+
+            return successResponse(
+                res,
+                {
+                    family: result.family,
+                    rejectedMemberId: memberId,
+                    deletedNotificationCount:
+                        result.deletedNotificationCount
+                },
+                "The membership request has been rejected successfully."
+            );
+
+        } catch (error) {
+            console.error(
+                "Reject family member controller error:",
+                error
+            );
+
+            return next(
+                new appError(
+                    "An internal error occurred while rejecting the membership request.",
+                    statusCode.INTERNAL_SERVER_ERROR
+                )
+            );
+        }
     },
+
+
+
+
+    // cancelRequest: async (req, res, next) => {
+    //     console.log("Cancel request route hit");
+
+    //     const { id, username } = req.user || {};
+    //     const { familyId, familyName } = req.body || {};
+
+    //     if (!id) {
+    //         return next(
+    //             new appError(
+    //                 "Please log in before cancelling your membership request.",
+    //                 statusCode.UNAUTHORISED
+    //             )
+    //         );
+    //     }
+
+    //     if (!familyId || !familyName) {
+    //         return next(
+    //             new appError(
+    //                 "Family ID and family name are required.",
+    //                 statusCode.BAD_REQUEST
+    //             )
+    //         );
+    //     }
+
+    //     try {
+    //         const result = await cancelFamilyRequest({
+    //             familyId,
+    //             userId: id,
+    //             familyName
+    //         });
+
+    //         // Family does not exist
+    //         if (result.notFound) {
+    //             return next(
+    //                 new appError(
+    //                     "The selected family could not be found.",
+    //                     statusCode.NOT_FOUND
+    //                 )
+    //             );
+    //         }
+
+    //         // No pending request exists for this user
+    //         if (result.notPending) {
+    //             return next(
+    //                 new appError(
+    //                     "No pending membership request was found for this family.",
+    //                     statusCode.CONFLICT
+    //                 )
+    //             );
+    //         }
+
+    //         if (!result.success) {
+    //             return next(
+    //                 new appError(
+    //                     "Unable to cancel your membership request.",
+    //                     statusCode.INTERNAL_SERVER_ERROR
+    //                 )
+    //             );
+    //         }
+
+    //         return successResponse(
+    //             res,
+    //             {
+    //                 family: result.family,
+    //                 deletedNotificationCount:
+    //                     result.deletedNotificationCount
+    //             },
+    //             "Your family membership request has been cancelled successfully."
+    //         );
+
+    //     } catch (error) {
+    //         console.error("Cancel request controller error:", error);
+
+    //         return next(
+    //             new appError(
+    //                 "An internal error occurred while cancelling your membership request.",
+    //                 statusCode.INTERNAL_SERVER_ERROR
+    //             )
+    //         );
+    //     }
+    // },
 
     cancelRequest: async (req, res, next) => {
         console.log("Cancel request route hit");
@@ -555,6 +1110,73 @@ const familyController = {
                 );
             }
 
+            // Send cancellation email to the family leader in the background.
+            // Do not wait for email delivery before responding to the user.
+            try {
+                const family = result.family;
+
+                const leaderId =
+                    family?.leader?.id ||
+                    family?.leader?._id;
+
+                if (
+                    leaderId &&
+                    String(leaderId) !== String(id)
+                ) {
+                    const requester = await findUserById(id);
+
+                    const requesterName =
+                        requester?.username ||
+                        requester?.name ||
+                        username ||
+                        "A user";
+
+                    findUserById(leaderId)
+                        .then((leader) => {
+                            if (!leader) {
+                                console.error(
+                                    "Unable to retrieve family leader for cancellation email."
+                                );
+                                return;
+                            }
+
+                            return sendAppNotificationEmail({
+                                recipient: leader,
+
+                                notification: {
+                                    title: "Membership Request Cancelled",
+                                    message: `${requesterName} has cancelled their pending request to join ${familyName}.`
+                                },
+
+                                actionText: "View Family Notifications",
+
+                                actionUrl: `${process.env.CLIENT_URL}/dashboard/notification`,
+
+                                familyName
+                            });
+                        })
+                        .catch((emailError) => {
+                            console.error(
+                                "Membership cancellation email failed:",
+                                emailError.message
+                            );
+                        });
+
+                } else {
+                    console.error(
+                        "Family leader ID unavailable or matches the requesting user."
+                    );
+                }
+
+            } catch (emailPreparationError) {
+                // Cancellation has already succeeded.
+                // Email preparation failure must not affect the response.
+                console.error(
+                    "Unable to prepare membership cancellation email:",
+                    emailPreparationError.message
+                );
+            }
+
             return successResponse(
                 res,
                 {
@@ -576,6 +1198,7 @@ const familyController = {
             );
         }
     },
+
 
 };
 

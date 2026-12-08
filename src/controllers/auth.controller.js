@@ -10,11 +10,11 @@ import appError from "../exceptions/appError.js";
 import successResponse from "../exceptions/successResponse.js";
 import { generateCsrfToken } from "../middlewares/security/csrfProtection.js";
 import RefreshSession from "../models/refreshSession.model.js";
+import { sendNotificationEmail } from "../services/email.services.js";
 import { createUser, findUserByEmail, findUserById, updateUser } from "../services/user.services.js";
 import { uploadAndSaveImage } from "../utils/imageUtils/ImageUpload.cloudinary.js";
 import encryptPassword from "../utils/passwordUtils/encryptPassword.js";
 import verifyPassword from "../utils/passwordUtils/verifyPassword.js";
-import { sendNotificationEmail } from "../services/email.services.js";
 
 import { randomInt } from "node:crypto";
 
@@ -78,7 +78,9 @@ const authController = {
             // Multer has already processed the uploaded image.
             const uploadedFile = req.file || null;
 
-            const { name, email, phoneNumber, dob, password, terms } = req.body;
+            const { name, email, phoneNumber, dob, gender, password, terms } = req.body;
+            console.log("the gender is: ", gender);
+            
 
             // Validate terms
             if (terms !== "true") {
@@ -123,6 +125,7 @@ const authController = {
                 email,
                 phoneNumber,
                 dob,
+                gender,
                 password: hashedPassword,
                 terms: true,
                 image: profilePictureData
@@ -330,32 +333,6 @@ const authController = {
             return next(error);
         }
     },
-
-    // resetPasswordSendToken: async (req, res, next) => {
-    //     console.log('reset password send token route hitted');
-    //     const { email } = req.body
-
-    //     if (!email) {
-    //         return next(new appError('email required', statusCode.BAD_REQUEST))
-    //     }
-
-    //     try {
-    //         const user = await findUserByEmail(email)
-    //         if (!user) {
-    //             return next(new appError("user not registered!", statusCode.NOT_FOUND))
-
-    //         }
-
-
-
-    //     } catch (error) {
-    //         return next(error)
-    //     }
-
-
-    // },
-
-    // LOGOUT CONTROLLER
 
     resetPasswordSendToken: async (req, res, next) => {
         console.log("reset password send token route hit");
