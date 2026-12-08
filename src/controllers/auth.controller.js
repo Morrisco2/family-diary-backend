@@ -72,14 +72,11 @@ const authController = {
 
 
     register: async (req, res, next) => {
-        console.log("Registration route hit");
 
         try {
-            // Multer has already processed the uploaded image.
             const uploadedFile = req.file || null;
 
             const { name, email, phoneNumber, dob, gender, password, terms } = req.body;
-            console.log("the gender is: ", gender);
             
 
             // Validate terms

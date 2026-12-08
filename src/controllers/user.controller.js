@@ -5,6 +5,7 @@ import successResponse from "../exceptions/successResponse.js";
 import { findUserByEmail, updateUser, findUserById } from "../services/user.services.js";
 import sendAppNotificationEmail from "../utils/emailHelpers.js";
 import { createIndividualNotification } from "../services/notification.services.js";
+import { uploadAndSaveImage } from "../utils/imageUtils/ImageUpload.cloudinary.js";
 
 
 
@@ -225,11 +226,11 @@ const userController = {
             const notificationTitle = "New Support Request";
 
             const notificationMessage =
-                `${senderName} with email ${sender.email} says:
+                `email: ${sender.email}:
                 
-"${message}"`;
+"message: ${message}"`;
 
-    
+
             await createIndividualNotification({
                 userId: admin._id,
                 senderId: id,
@@ -238,7 +239,7 @@ const userController = {
                 type: "SUPPORT_REQUEST"
             });
 
-           
+
             sendAppNotificationEmail({
                 recipient: admin,
 
@@ -276,6 +277,111 @@ const userController = {
             );
 
             return next(error);
+        }
+    },
+    updateProfileImage: async (req, res, next) => {
+        try {
+            const { id } = req.user || {};
+            const uploadedFile = req.file || null;
+
+            // Validate authenticated user
+            if (!id) {
+                return next(
+                    new appError(
+                        "Please log in before updating your profile image.",
+                        statusCode.UNAUTHORISED
+                    )
+                );
+            }
+
+            // Validate uploaded image
+            if (!uploadedFile) {
+                return next(
+                    new appError(
+                        "Please select an image to upload.",
+                        statusCode.BAD_REQUEST
+                    )
+                );
+            }
+
+            // Upload image to Cloudinary
+            const cloudinaryResult = await uploadAndSaveImage(
+                uploadedFile.buffer
+            );
+
+            if (
+                !cloudinaryResult?.image_url ||
+                !cloudinaryResult?.cloudinary_id
+            ) {
+                return next(
+                    new appError(
+                        "Image upload failed. Please try again.",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
+
+            // Prepare profile image data
+            const profilePictureData = {
+                imageUrl: cloudinaryResult.image_url,
+                cloudinary_id: cloudinaryResult.cloudinary_id,
+            };
+
+            // Update user's profile image in the database
+            const updatedUser = await User.findByIdAndUpdate(
+                id,
+                {
+                    $set: {
+                        image: profilePictureData,
+                    },
+                },
+                {
+                    new: true,
+                    runValidators: true,
+                }
+            ).select("-password");
+
+            if (!updatedUser) {
+                return next(
+                    new appError(
+                        "User account not found.",
+                        statusCode.NOT_FOUND
+                    )
+                );
+            }
+
+            // Return successful response
+            return successResponse(
+                res,
+                updatedUser,
+                "Profile image updated successfully.",
+                statusCode.OK
+            );
+
+        } catch (error) {
+            console.error("Update profile image error:", error);
+
+            // Handle database connection errors
+            if (
+                error.name === "MongooseServerSelectionError" ||
+                error.message?.includes("topology") ||
+                error.message?.includes("ECONNREFUSED")
+            ) {
+                return next(
+                    new appError(
+                        "Database service is temporarily unavailable. Please try again later.",
+                        statusCode.SERVICE_UNAVAILABLE
+                    )
+                );
+            }
+
+            // Handle unexpected errors
+            return next(
+                new appError(
+                    error.message || "Unable to update profile image.",
+                    statusCode.INTERNAL_SERVER_ERROR
+                )
+            );
         }
     },
 }

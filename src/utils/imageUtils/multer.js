@@ -44,7 +44,7 @@ const multerInstance = multer({
 });
 
 // Reusable single-image upload middleware
-export const uploadImage = (fieldName = "image") => {
+export const uploadImage = (fieldName = "image") => {    
     return (req, res, next) => {
         multerInstance.single(fieldName)(req, res, (error) => {
             if (error) {
