@@ -17,7 +17,7 @@ router.post('/leader/confirm-member',familyMiddleware.confirmMemberMiddleware, a
 router.delete("/leader/reject-member", authorizeRoles('leader', 'admin'), familyController.rejectNewMember )
 router.get("/my-membership",  familyController.getMyFamilyMembership);
 router.delete("/cancel-request", familyMiddleware.cancelRequestMiddleware, familyController.cancelRequest);
-router.post("/create-event", familyController.createEvent)
+router.post("/create-event", familyMiddleware.createEvent, familyController.createEvent)
 
 
 export default router

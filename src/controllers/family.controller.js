@@ -954,6 +954,8 @@ const familyController = {
 
     createEvent: async (req, res, next)=>{
         console.log("create event route hitted");
+        console.log(req.body);
+        
         
     }
 
