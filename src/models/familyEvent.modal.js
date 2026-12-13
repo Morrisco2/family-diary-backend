@@ -150,4 +150,4 @@ familyEventSchema.index({
   startsAt: 1,
 });
 
-export default mongoose.model("FamilyEvent", familyEventSchema);
+export default mongoose.model("Family_event", familyEventSchema);

@@ -1,12 +1,52 @@
+import mongoose from "mongoose";
 import Families from "../models/createFamily.model.js";
 import Notification from "../models/notification.model.js";
 import notificationCountSocket from "../utils/notificationCountSocket.js";
 import notificationRemovalSocket from "../utils/notificationRemovalSocket.js";
 
+// export const createFamily = async (familyData) => {
+//     const family = await Families.create(familyData)
+//     return family
+// };
+
+
+
 export const createFamily = async (familyData) => {
-    const family = await Families.create(familyData)
-    return family
+
+    const existingActiveFamily = await Families.findOne({
+        members: {
+            $elemMatch: {
+                user: familyData.leader.id,
+                activeFamily: "active"
+            }
+        }
+    }).select("_id");
+
+    // Preserve the existing active family if one exists.
+    const activeFamilyStatus = existingActiveFamily
+        ? "inactive"
+        : "active";
+
+    // Create the new family and automatically add
+    // the creator as its first approved member.
+    const family = await Families.create({
+        ...familyData,
+
+        members: [
+            {
+                user: familyData.leader.id,
+                status: "approved",
+                activeFamily: activeFamilyStatus,
+                requestedAt: new Date(),
+                approvedAt: new Date()
+            }
+        ]
+    });
+
+    return family;
 };
+
+
 
 export const fetchFamilies = async () => {
     const families = await Families.find();
@@ -76,30 +116,6 @@ export const joinFamily = async (familyId, userId) => {
 };
 
 
-// export const getFamilyMembership = async (userId) => {
-//   const families = await Families.find({
-//     $or: [
-//       // Check whether the user created the family.
-//       {
-//         "leader.id": userId
-//       },
-
-//       // Check whether the user is an approved member.
-//       {
-//         members: {
-//           $elemMatch: {
-//             user: userId,
-//             status: "approved"
-//           }
-//         }
-//       }
-//     ]
-//   }).select("_id familyName leader members");
-
-//   return families;
-// };
-
-
 export const getFamilyMembership = async (userId) => {
     const families = await Families.find({
         $or: [
@@ -129,7 +145,7 @@ export const getFamilyMembership = async (userId) => {
 };
 
 
-// UPDATE FAMILY MEMBER STATUS
+
 export const updateFamilyMemberStatus = async (
     familyId,
     userId,
@@ -140,9 +156,34 @@ export const updateFamilyMemberStatus = async (
         return { invalidAction: true };
     }
 
-    // Approve the member
+    // APPROVE MEMBER
     if (action === "approved") {
 
+        // Check whether the user already has an approved membership
+        // and whether the user is already a family leader.
+        const [previouslyApprovedFamily, existingLeaderFamily] =
+            await Promise.all([
+                Families.findOne({
+                    members: {
+                        $elemMatch: {
+                            user: userId,
+                            status: "approved"
+                        }
+                    }
+                }).select("_id"),
+
+                Families.findOne({
+                    "leader.id": userId
+                }).select("_id")
+            ]);
+
+        // Determine the active family status
+        const activeFamily =
+            previouslyApprovedFamily || existingLeaderFamily
+                ? "inactive"
+                : "active";
+
+        // Approve the member and assign active family status
         const family = await Families.findOneAndUpdate(
             {
                 _id: familyId,
@@ -156,7 +197,8 @@ export const updateFamilyMemberStatus = async (
             {
                 $set: {
                     "members.$.status": "approved",
-                    "members.$.approvedAt": new Date()
+                    "members.$.approvedAt": new Date(),
+                    "members.$.activeFamily": activeFamily
                 }
             },
             {
@@ -166,11 +208,21 @@ export const updateFamilyMemberStatus = async (
         );
 
         if (family) {
-            return { family, approved: true };
+            const approvedMember = family.members.find(
+                (member) =>
+                    member.user?.toString() === userId.toString()
+            );
+
+            return {
+                family,
+                member: approvedMember,
+                approved: true,
+                activeFamily
+            };
         }
     }
 
-    // Reject the member by removing them from the family
+    // REJECT MEMBER
     if (action === "rejected") {
 
         const family = await Families.findOneAndUpdate(
@@ -202,7 +254,7 @@ export const updateFamilyMemberStatus = async (
         }
     }
 
-    // Determine why the operation did not succeed
+    // DETERMINE WHY THE OPERATION DID NOT SUCCEED
     const existingFamily = await Families.findById(familyId)
         .select("members");
 
@@ -211,7 +263,8 @@ export const updateFamilyMemberStatus = async (
     }
 
     const existingMember = existingFamily.members.find(
-        (member) => member.user?.toString() === userId.toString()
+        (member) =>
+            member.user?.toString() === userId.toString()
     );
 
     if (!existingMember) {
@@ -356,13 +409,26 @@ export const cancelFamilyRequest = async ({
         throw error;
     }
 };
+export const findPendingFamilyMemberRequest = async (
+    familyId,
+    leaderId,
+    senderId
+) => {
 
+    const family = await Families.findOne({
+        _id: familyId,
+        "leader.id": leaderId,
+        members: {
+            $elemMatch: {
+                user: senderId,
+                status: "pending"
+            }
+        }
+    });
 
+    return family;
+};
 
-/**
- * Find a family membership request and determine its current status.
- * This service is intended for leader actions such as approval or rejection.
- */
 export const findFamilyMemberRequest = async (
     leaderId,
     familyId,
@@ -404,4 +470,113 @@ export const findFamilyMemberRequest = async (
         existingMember,
         pending: true
     };
+};
+
+
+
+export const switchActiveFamily = async (familyId, userId) => {
+
+    const session = await mongoose.startSession();
+
+    try {
+        let updatedFamily;
+
+        await session.withTransaction(async () => {
+
+            // Check that the selected family exists and
+            // the user has an approved membership.
+            const newFamily = await Families.findOne({
+                _id: familyId,
+                members: {
+                    $elemMatch: {
+                        user: userId,
+                        status: "approved"
+                    }
+                }
+            }).session(session);
+
+            if (!newFamily) {
+                throw new Error("FAMILY_MEMBERSHIP_NOT_FOUND");
+            }
+
+            // Deactivate the user's currently active family
+            await Families.updateMany(
+                {
+                    members: {
+                        $elemMatch: {
+                            user: userId,
+                            activeFamily: "active"
+                        }
+                    }
+                },
+                {
+                    $set: {
+                        "members.$[member].activeFamily": "inactive"
+                    }
+                },
+                {
+                    arrayFilters: [
+                        {
+                            "member.user": userId,
+                            "member.activeFamily": "active"
+                        }
+                    ],
+                    session
+                }
+            );
+
+            // Activate the newly selected family
+            updatedFamily = await Families.findOneAndUpdate(
+                {
+                    _id: familyId,
+                    members: {
+                        $elemMatch: {
+                            user: userId,
+                            status: "approved"
+                        }
+                    }
+                },
+                {
+                    $set: {
+                        "members.$[member].activeFamily": "active"
+                    }
+                },
+                {
+                    arrayFilters: [
+                        {
+                            "member.user": userId,
+                            "member.status": "approved"
+                        }
+                    ],
+                    new: true,
+                    runValidators: true,
+                    session
+                }
+            );
+
+            if (!updatedFamily) {
+                throw new Error("FAMILY_SWITCH_FAILED");
+            }
+        });
+
+        return {
+            success: true,
+            family: updatedFamily
+        };
+
+    } catch (error) {
+
+        if (error.message === "FAMILY_MEMBERSHIP_NOT_FOUND") {
+            return { membershipNotFound: true };
+        }
+
+        if (error.message === "FAMILY_SWITCH_FAILED") {
+            return { failed: true };
+        }
+
+        throw error;
+
+    } finally {
+        await session.endSession();
+    }
 };

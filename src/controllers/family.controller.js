@@ -7,19 +7,24 @@ import {
     createFamily,
     fetchFamilies,
     findFamilyByLeaderAndMember,
+    findFamilyMemberRequest,
+    findPendingFamilyMemberRequest,
     getFamilyMembership,
     joinFamily,
-    updateFamilyMemberStatus,
-    findFamilyMemberRequest
+    switchActiveFamily,
+    updateFamilyMemberStatus
 } from "../services/family.services.js";
-import { createIndividualNotification, updateNotificationConfirmMember } from "../services/notification.services.js";
+import familyEventServices from "../services/familyEvent.services.js";
+import { createIndividualNotification, createFamilyNotification, updateNotificationConfirmMember } from "../services/notification.services.js";
 import { findUserById, updateUser } from "../services/user.services.js";
 import sendAppNotificationEmail from "../utils/emailHelpers.js";
+import birthdayServices from "../services/birthday.services.js";
 
 
 const familyController = {
 
     // CREATE FAMILY CONTROLLER
+
     createFamily: async (req, res, next) => {
         const { id, username, imageUrl } = req.user;
 
@@ -67,8 +72,6 @@ const familyController = {
                     )
                 );
             }
-
-            const result = await joinFamily(createNewFamily.id, id);
 
             const userRole = {
                 id: id,
@@ -126,6 +129,7 @@ const familyController = {
             );
         }
     },
+
 
 
     // FETCH FAMILIES
@@ -448,28 +452,25 @@ const familyController = {
         }
     },
 
-    // CONFIRM NEW FAMILY MEMBER REQUEST
     confirmNewMember: async (req, res, next) => {
-        console.log("confirm new member route hit");
-
         const { id } = req.user;
-        const { senderId, notificationId } = req.body;
+        const { senderId, notificationId, familyId } = req.body;
 
         try {
-            const family = await findFamilyByLeaderAndMember(
-                id,
-                senderId
-            );
+
+
+            const family = await findPendingFamilyMemberRequest(familyId, id, senderId)
 
             if (!family) {
                 return next(
                     new appError(
-                        "Family or member not found",
+                        "Family or pending membership request not found.",
                         statusCode.NOT_FOUND
                     )
                 );
             }
 
+            // Check the member's status in this specific family.
             const existingMember = family.members?.find(
                 (member) =>
                     member.user &&
@@ -485,6 +486,7 @@ const familyController = {
                 );
             }
 
+            // Approve the member in the selected family only.
             const updateStatus = await updateFamilyMemberStatus(
                 family._id,
                 senderId,
@@ -952,12 +954,284 @@ const familyController = {
         }
     },
 
-    createEvent: async (req, res, next)=>{
-        console.log("create event route hitted");
-        console.log(req.body);
-        
-        
-    }
+    switchFamily: async (req, res, next) => {
+        try {
+            const { familyId } = req.body || {};
+            const userId = req.user?.id;
+
+            if (!userId) {
+                return next(
+                    new appError(
+                        "You must login before accessing this feature",
+                        statusCode.UNAUTHORISED
+                    )
+                );
+            }
+
+            if (!familyId) {
+                return next(
+                    new appError(
+                        "Family ID to switch to is required",
+                        statusCode.BAD_REQUEST
+                    )
+                );
+            }
+
+            const result = await switchActiveFamily(familyId, userId);
+
+            if (result?.membershipNotFound) {
+                return next(
+                    new appError(
+                        "You are not an approved member of this family",
+                        statusCode.UNAUTHORISED
+                    )
+                );
+            }
+
+            if (result?.failed) {
+                return next(
+                    new appError(
+                        "Failed to switch family. Please try again.",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
+
+            if (!result?.success || !result?.family) {
+                return next(
+                    new appError(
+                        "An unexpected error occurred while switching families",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
+
+            return successResponse(
+                res,
+                result,
+                "Family successfully switched"
+            );
+
+        } catch (error) {
+            return next(error);
+        }
+    },
+
+
+    // createEvent: async (req, res, next) => {
+
+    //     const { id } = req.user;
+    //     const { familyId, ...eventData } = req.body;  const createDateInDeviceTimezone = (date, time) => {
+    //     const localDate = new Date(`${date}T${time}:00`);
+
+    //     if (Number.isNaN(localDate.getTime())) {
+    //         return null;
+    //     }
+
+    //     return localDate;
+    //     };        
+
+    //     try {
+
+    //         // Verify authenticated user information.
+    //         if (!id) {
+    //             return next(
+    //                 new appError(
+    //                     "Authenticated user information is missing.",
+    //                     statusCode.BAD_REQUEST
+    //                 )
+    //             );
+    //         }
+
+    //         // Verify family ID.
+    //         if (!familyId) {
+    //             return next(
+    //                 new appError(
+    //                     "Family ID is required.",
+    //                     statusCode.BAD_REQUEST
+    //                 )
+    //             );
+    //         }
+
+    //         // Create the family event.
+    //         const newEvent = await familyEventServices.createFamilyEvent({
+    //             familyId,
+    //             userId: id,
+    //             eventData
+    //         });
+
+    //         if (!newEvent) {
+    //             return next(
+    //                 new appError(
+    //                     "Could not create event, please try again.",
+    //                     statusCode.INTERNAL_SERVER_ERROR
+    //                 )
+    //             );
+    //         }
+
+    //         return successResponse(
+    //             res,
+    //             newEvent,
+    //             "Event created successfully",
+    //             statusCode.CREATED
+    //         );
+
+    //     } catch (error) {
+    //         console.error("CREATE FAMILY EVENT ERROR:", error);
+    //         return next(error);
+    //     }
+    // },
+
+    createEvent: async (req, res, next) => {
+        const { id } = req.user || {};
+        const { familyId, ...eventData } = req.body || {};
+
+        try {
+            if (!id) {
+                return next(
+                    new appError(
+                        "Authenticated user information is missing.",
+                        statusCode.BAD_REQUEST
+                    )
+                );
+            }
+
+            if (!familyId) {
+                return next(
+                    new appError(
+                        "Family ID is required.",
+                        statusCode.BAD_REQUEST
+                    )
+                );
+            }
+
+            // 1. Create and persist the event first.
+            const newEvent = await familyEventServices.createFamilyEvent({
+                familyId,
+                userId: id,
+                eventData
+            });
+
+            if (!newEvent) {
+                return next(
+                    new appError(
+                        "Could not create event, please try again.",
+                        statusCode.INTERNAL_SERVER_ERROR
+                    )
+                );
+            }
+
+            // 2. Prepare notification details.
+            const notificationTitle = "New Family Event";
+
+            const eventTitle =
+                newEvent.title || "A new family event";
+
+            const eventDate = newEvent.startsAt
+                ? new Date(newEvent.startsAt).toLocaleString(
+                    "en-NG",
+                    {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                        timeZone: newEvent.timezone || "Africa/Lagos"
+                    }
+                )
+                : "Date not specified";
+
+            const notificationMessage =
+                `A new family event, "${eventTitle}", has been created. ` +
+                `Date: ${eventDate}. ` +
+                (newEvent.venue
+                    ? `Venue: ${newEvent.venue}. `
+                    : "") +
+                "Open your Family Diary to view the event details.";
+
+            void (async () => {
+                try {
+                    await createFamilyNotification({
+                        familyId,
+                        senderId: id,
+                        title: notificationTitle,
+                        text: notificationMessage,
+                        type: "FAMILY_UPDATE",
+                        relatedId: newEvent._id
+                    });
+
+                    console.log(
+                        `Event notification published for family ${familyId}`
+                    );
+
+                } catch (notificationError) {
+                    console.error(
+                        "Event notification delivery failed:",
+                        notificationError.message
+                    );
+                }
+            })();
+
+            // 4. Respond immediately without waiting for notifications.
+            return successResponse(
+                res,
+                newEvent,
+                "Event created successfully",
+                statusCode.CREATED
+            );
+
+        } catch (error) {
+            console.error("CREATE FAMILY EVENT ERROR:", error);
+            return next(error);
+        }
+    },
+
+    fetchEvents: async (req, res, next) => {
+        try {
+
+            const { familyId } = req.query;
+            const userId = req.user?.id;
+
+            const events = await familyEventServices.fetchFamilyEvents({
+                familyId,
+                userId
+            });
+
+            return successResponse(
+                res,
+                { events },
+                "Family events fetched successfully.",
+                statusCode.OK
+            );
+
+        } catch (error) {
+            next(error);
+        }
+    },
+
+    fetchFamilyBirthdays: async (req, res, next) => {
+        try {
+            const { familyId } = req.query;
+            const userId = req.user?.id;
+
+            if (!familyId || !userId) {
+                throw new appError(
+                    "Family ID and authenticated user information are required.",
+                    statusCode.BAD_REQUEST
+                );
+            }
+
+            const birthdays =
+                await birthdayServices.fetchFamilyBirthdays({
+                    familyId,
+                    userId,
+                });
+
+                
+            return successResponse(res, birthdays, "Family birthdays fetched successfully.")
+        } catch (error) {
+            return next(error);
+        }
+    },
+
+
 
 };
 
