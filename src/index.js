@@ -41,7 +41,7 @@ app.get("/", (req, res) => {
 });
 
 
-app.use("/api/v1", generalApiLimiter, doubleCsrfProtection, routes);
+app.use("/api/v1", doubleCsrfProtection, routes);
 
 app.use((req, res, next) => {
     next(new appError("Route not found.", statusCode.NOT_FOUND));

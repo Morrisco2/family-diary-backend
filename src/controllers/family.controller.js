@@ -15,6 +15,7 @@ import {
 import { createIndividualNotification, updateNotificationConfirmMember } from "../services/notification.services.js";
 import { findUserById, updateUser } from "../services/user.services.js";
 import sendAppNotificationEmail from "../utils/emailHelpers.js";
+import familyEventServices from "../services/familyEvent.services.js";
 
 
 const familyController = {
@@ -72,7 +73,7 @@ const familyController = {
 
             const userRole = {
                 id: id,
-                role: "leader"
+                role: "leader",
             };
 
             const updateRole = await updateUser(userRole);
@@ -455,6 +456,7 @@ const familyController = {
         const { id } = req.user;
         const { senderId, notificationId } = req.body;
 
+
         try {
             const family = await findFamilyByLeaderAndMember(
                 id,
@@ -476,10 +478,12 @@ const familyController = {
                     String(member.user) === String(senderId)
             );
 
+
+
             if (existingMember?.status === "approved") {
                 return next(
                     new appError(
-                        "This member has already been approved and is part of your family.",
+                        `This member has already been approved and is part of your family. member: ${existingMember.name}`,
                         statusCode.CONFLICT
                     )
                 );
@@ -952,11 +956,50 @@ const familyController = {
         }
     },
 
-    createEvent: async (req, res, next)=>{
+    createEvent: async (req, res, next) => {
         console.log("create event route hitted");
-        console.log(req.body);
-        
-        
+        try {
+            const { id: userId } = req.user || {};
+
+            const { familyId, ...eventData } = req.body || {};
+
+            if (!userId) {
+                return next(
+                    new appError(
+                        "Please log in to create a family event.",
+                        statusCode.UNAUTHORISED
+                    )
+                );
+            }
+
+            if (!familyId) {
+                return next(
+                    new appError(
+                        "Please select a family.",
+                        statusCode.BAD_REQUEST
+                    )
+                );
+            }
+
+            const newEvent =
+                await familyEventServices.createFamilyEvent({
+                    familyId,
+                    userId,
+                    eventData,
+                });
+
+            return res.status(statusCode.CREATED).json({
+                status: "success",
+                message: "Event created successfully.",
+                data: {
+                    event: newEvent,
+                },
+            });
+
+        } catch (error) {
+            next(error);
+        }
+
     }
 
 };

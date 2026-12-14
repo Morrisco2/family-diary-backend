@@ -1,7 +1,7 @@
 
-import FamilyEvent from "../models/";
-import appError from "../utils/appError.js";
-import statusCode from "../utils/statusCode.js";
+import FamilyEvent from "../models/familyEvent.modal.js";
+import appError from "../exceptions/appError.js";
+import statusCode from "../constants/statusCode.js";
 
 const familyEventServices = {
   createFamilyEvent: async ({ familyId, userId, eventData }) => {
