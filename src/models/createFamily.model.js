@@ -16,6 +16,13 @@ const memberSchema = new mongoose.Schema(
             required: true
         },
 
+        activeFamily: {
+            type: String,
+            enum: ["active", "inactive"],
+            default: "inactive",
+            required: true
+        },
+
         requestedAt: {
             type: Date,
             default: Date.now
