@@ -60,6 +60,20 @@ export const cancelRequestSchema = z.object({
     .max(40, { message: 'family name cannot be more than 40 characters' })
 });
 
+export const deleteEventSchema = z.object({
+    eventId: z
+    .string()
+    .regex(
+      /^[0-9a-fA-F]{24}$/,
+      "Invalid family ID"
+    ),
+    familyId: z
+    .string()
+    .regex(
+      /^[0-9a-fA-F]{24}$/,
+      "Invalid family ID"
+    ),
+})
 
 
 const eventTypes = [

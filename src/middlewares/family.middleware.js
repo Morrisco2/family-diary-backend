@@ -1,6 +1,6 @@
 import statusCode from "../constants/statusCode.js";
 import appError from "../exceptions/appError.js";
-import { cancelRequestSchema, confirmMemberShema, createFamilyEventSchema, familySchema, joinFamilySchema, updateFamilyEventSchema } from "../validations/family.validate.js";
+import { cancelRequestSchema, confirmMemberShema, createFamilyEventSchema, deleteEventSchema, familySchema, joinFamilySchema, updateFamilyEventSchema } from "../validations/family.validate.js";
 import validateRequest from "./security/validateRequest.js";
 
 const familyMiddleware = {
@@ -19,7 +19,8 @@ const familyMiddleware = {
     confirmMemberMiddleware: validateRequest(confirmMemberShema),
     cancelRequestMiddleware: validateRequest(cancelRequestSchema),
     createEvent: validateRequest(createFamilyEventSchema),
-    updateEvent: validateRequest(updateFamilyEventSchema)
+    updateEvent: validateRequest(updateFamilyEventSchema),
+    deleteEvent: validateRequest(deleteEventSchema)
 }
 
 export default familyMiddleware

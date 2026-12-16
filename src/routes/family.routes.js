@@ -21,7 +21,8 @@ router.post("/create-event", familyMiddleware.createEvent, familyController.crea
 router.patch("/update-event/:eventId", familyMiddleware.updateEvent, familyController.updateEvent)
 router.patch("/switch-family", familyMiddleware.joinFamilyMiddleware, familyController.switchFamily);
 router.get("/fetch-events", familyController.fetchEvents);
-router.get("/closest-birthday", familyController.fetchFamilyBirthdays)
+router.get("/closest-birthday", familyController.fetchFamilyBirthdays);
+router.delete('/delete-event', familyController.deleteFamilyEvent)
 
 
 export default router

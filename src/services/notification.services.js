@@ -481,56 +481,6 @@ export const dismissNotification = async (
   return true;
 };
 
-
-
-export const testNotificationForAllUsers = async ({
-  title,
-  text,
-  senderId = null
-}) => {
-  const User = mongoose.model("User");
-
-  const userIds = await User.distinct("_id", {});
-
-  if (!userIds.length) {
-    throw new Error("No registered users found.");
-  }
-
-  // Insert notification into database
-  const notification = await Notification.create({
-    recipientType: "general",
-    audienceUserIds: userIds,
-    sender: senderId,
-    title,
-    text,
-    type: "GENERAL",
-    channels: ["in_app", "socket"]
-  });
-
-  // Emit notification to all users
-  const io = getIO();
-
-  for (const userId of userIds) {
-    const room = `user:${asId(userId)}`;
-    const roomSockets = await io.in(room).fetchSockets();
-
-    console.log("--------------------------------");
-    console.log("Target user ID:", asId(userId));
-    console.log("Target room:", room);
-    console.log("Sockets in target room:", roomSockets.length);
-    console.log(
-      "Socket IDs:",
-      roomSockets.map((s) => s.id)
-    );
-
-    io.to(room).emit("newNotification", notification);
-  }
-
-  return notification;
-};
-
-
-
 export const updateNotificationConfirmMember = async ({
   notificationId,
   leaderId,

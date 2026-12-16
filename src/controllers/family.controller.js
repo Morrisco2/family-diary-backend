@@ -7,14 +7,12 @@ import {
     cancelFamilyRequest,
     createFamily,
     fetchFamilies,
-    findFamilyByLeaderAndMember,
     findFamilyMemberRequest,
     findPendingFamilyMemberRequest,
     getFamilyMembership,
     joinFamily,
     switchActiveFamily,
-    updateFamilyMemberStatus
-} from "../services/family.services.js";
+    updateFamilyMemberStatus} from "../services/family.services.js";
 import familyEventServices from "../services/familyEvent.services.js";
 import { createIndividualNotification, createFamilyNotification, updateNotificationConfirmMember } from "../services/notification.services.js";
 import { findUserById, updateUser } from "../services/user.services.js";
@@ -24,9 +22,6 @@ import { updateFamilyEventParamsSchema } from "../validations/family.validate.js
 
 
 const familyController = {
-
-    // CREATE FAMILY CONTROLLER
-
     createFamily: async (req, res, next) => {
         const { id, username, imageUrl } = req.user;
 
@@ -131,10 +126,6 @@ const familyController = {
             );
         }
     },
-
-
-
-    // FETCH FAMILIES
     fetchFamilies: async (req, res, next) => {
         console.log("fetch family route hitted");
 
@@ -162,9 +153,6 @@ const familyController = {
             );
         }
     },
-
-
-
     joinFamily: async (req, res, next) => {
         console.log("This is the join family controller");
 
@@ -369,11 +357,6 @@ const familyController = {
             );
         }
     },
-
-
-
-    // CHECK IF USER IS A MEMBER OF A FAMILY
-
     getMyFamilyMembership: async (req, res, next) => {
         console.log("get family membership route hitted");
 
@@ -453,7 +436,6 @@ const familyController = {
             );
         }
     },
-
     confirmNewMember: async (req, res, next) => {
         const { id } = req.user;
         const { senderId, notificationId, familyId } = req.body;
@@ -585,8 +567,6 @@ const familyController = {
             return next(error);
         }
     },
-
-
     rejectNewMember: async (req, res, next) => {
         console.log("Reject family member route hit");
 
@@ -807,9 +787,6 @@ const familyController = {
             );
         }
     },
-
-
-
     cancelRequest: async (req, res, next) => {
         console.log("Cancel request route hit");
 
@@ -958,7 +935,6 @@ const familyController = {
             );
         }
     },
-
     switchFamily: async (req, res, next) => {
         try {
             const { familyId } = req.body || {};
@@ -1021,72 +997,6 @@ const familyController = {
             return next(error);
         }
     },
-
-
-    // createEvent: async (req, res, next) => {
-
-    //     const { id } = req.user;
-    //     const { familyId, ...eventData } = req.body;  const createDateInDeviceTimezone = (date, time) => {
-    //     const localDate = new Date(`${date}T${time}:00`);
-
-    //     if (Number.isNaN(localDate.getTime())) {
-    //         return null;
-    //     }
-
-    //     return localDate;
-    //     };        
-
-    //     try {
-
-    //         // Verify authenticated user information.
-    //         if (!id) {
-    //             return next(
-    //                 new appError(
-    //                     "Authenticated user information is missing.",
-    //                     statusCode.BAD_REQUEST
-    //                 )
-    //             );
-    //         }
-
-    //         // Verify family ID.
-    //         if (!familyId) {
-    //             return next(
-    //                 new appError(
-    //                     "Family ID is required.",
-    //                     statusCode.BAD_REQUEST
-    //                 )
-    //             );
-    //         }
-
-    //         // Create the family event.
-    //         const newEvent = await familyEventServices.createFamilyEvent({
-    //             familyId,
-    //             userId: id,
-    //             eventData
-    //         });
-
-    //         if (!newEvent) {
-    //             return next(
-    //                 new appError(
-    //                     "Could not create event, please try again.",
-    //                     statusCode.INTERNAL_SERVER_ERROR
-    //                 )
-    //             );
-    //         }
-
-    //         return successResponse(
-    //             res,
-    //             newEvent,
-    //             "Event created successfully",
-    //             statusCode.CREATED
-    //         );
-
-    //     } catch (error) {
-    //         console.error("CREATE FAMILY EVENT ERROR:", error);
-    //         return next(error);
-    //     }
-    // },
-
     createEvent: async (req, res, next) => {
         const { id } = req.user || {};
         const { familyId, ...eventData } = req.body || {};
@@ -1187,7 +1097,6 @@ const familyController = {
             return next(error);
         }
     },
-
     updateEvent: async (req, res, next) => {
         try {
             // Get event ID from route parameters.
@@ -1236,7 +1145,7 @@ const familyController = {
                 eventData: data,
             });
 
-    
+
             return successResponse(res, updatedEvent, "Family event updated successfully.")
 
         } catch (error) {
@@ -1244,7 +1153,6 @@ const familyController = {
         }
 
     },
-
     fetchEvents: async (req, res, next) => {
         try {
 
@@ -1267,7 +1175,6 @@ const familyController = {
             next(error);
         }
     },
-
     fetchFamilyBirthdays: async (req, res, next) => {
         try {
             const { familyId } = req.query;
@@ -1292,9 +1199,37 @@ const familyController = {
             return next(error);
         }
     },
+    deleteFamilyEvent: async (req, res, next) => {
+        try {
+            const { eventId, familyId } = req.body;
+
+            const userId = req.user?.id;
+            if (!userId) {
+                return next(new appError(
+                    "please login before deleting event",
+                    statusCode.UNAUTHORISED
+                ))
+            }
+            if (!eventId || !familyId) {
+                return next(new appError(
+                    "Event ID, family ID, and authenticated user information are required.",
+                    statusCode.BAD_REQUEST
+                ))
+            }
+
+            const deletedEvent = await familyEventServices.deleteFamilyEvent({
+                eventId,
+                familyId,
+                userId,
+            });
 
 
+            return successResponse(res, deletedEvent, "Family event deleted successfully.")
 
+        } catch (error) {
+            next(error);
+        }
+    },
 };
 
 export default familyController;

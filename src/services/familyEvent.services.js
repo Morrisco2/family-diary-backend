@@ -3,6 +3,7 @@ import Family_event from "../models/familyEvent.modal.js";
 import appError from "../exceptions/appError.js";
 import statusCode from "../constants/statusCode.js";
 import Families from "../models/createFamily.model.js";
+import { createIndividualNotification } from "./notification.services.js";
 
 const familyEventServices = {
   createFamilyEvent: async ({ familyId, userId, eventData }) => {
@@ -457,67 +458,6 @@ const familyEventServices = {
     return updatedEvent;
   },
 
-
-  // fetchFamilyEvents: async ({ familyId, userId }) => {
-  //   // Validate required information.
-  //   if (!familyId || !userId) {
-  //     throw new appError(
-  //       "Family ID and authenticated user information are required.",
-  //       statusCode.BAD_REQUEST
-  //     );
-  //   }
-
-  //   // Validate MongoDB ObjectId.
-  //   if (!mongoose.Types.ObjectId.isValid(familyId)) {
-  //     throw new appError(
-  //       "Invalid family ID.",
-  //       statusCode.BAD_REQUEST
-  //     );
-  //   }
-
-  //   // Confirm that the family exists.
-  //   const family = await Families.findById(familyId)
-  //     .select("leader.id members.user members.status");
-
-  //   if (!family) {
-  //     throw new appError(
-  //       "Family not found.",
-  //       statusCode.NOT_FOUND
-  //     );
-  //   }
-
-  //   // Check whether the authenticated user is the family leader.
-  //   const isLeader =
-  //     String(family.leader?.id) === String(userId);
-
-  //   // Check whether the authenticated user is an approved member.
-  //   const isApprovedMember = family.members?.some((member) => {
-  //     return (
-  //       String(member.user) === String(userId) &&
-  //       member.status === "approved"
-  //     );
-  //   });
-
-  //   if (!isLeader && !isApprovedMember) {
-  //     throw new appError(
-  //       "You are not authorized to access this family's events.",
-  //       statusCode.FORBIDDEN
-  //     );
-  //   }
-
-  //   // Fetch all events belonging to this family.
-  //   const events = await Family_event.find({
-  //     family: familyId
-  //   })
-  //     .sort({
-  //       startsAt: 1,
-  //       createdAt: -1
-  //     })
-  //     .lean();
-
-  //   return events;
-  // }
-
   fetchFamilyEvents: async ({ familyId, userId }) => {
     // Validate required information.
     if (!familyId || !userId) {
@@ -565,12 +505,16 @@ const familyEventServices = {
       );
     }
 
-    // Fetch family events and populate the reporter's details.
+    // Fetch family events and populate reporter and creator details.
     const events = await Family_event.find({
       family: familyId
     })
       .populate({
         path: "reportedBy",
+        select: "name"
+      })
+      .populate({
+        path: "createdBy",
         select: "name"
       })
       .sort({
@@ -579,8 +523,217 @@ const familyEventServices = {
       })
       .lean();
 
-    return events;
-  }
+    // Add creatorName to every event.
+    const eventsWithCreatorName = events.map((event) => ({
+      ...event,
+      creatorName: event.createdBy?.name || "Unknown"
+    }));
+
+    return eventsWithCreatorName;
+  },
+  // deleteFamilyEvent: async ({ eventId, familyId, userId }) => {
+  //   if (!eventId || !familyId || !userId) {
+  //     throw new appError(
+  //       "Event ID, family ID, and authenticated user information are required.",
+  //       statusCode.BAD_REQUEST
+  //     );
+  //   }
+
+  //   if (
+  //     !mongoose.Types.ObjectId.isValid(eventId) ||
+  //     !mongoose.Types.ObjectId.isValid(familyId) ||
+  //     !mongoose.Types.ObjectId.isValid(userId)
+  //   ) {
+  //     throw new appError(
+  //       "Invalid event, family, or user ID.",
+  //       statusCode.BAD_REQUEST
+  //     );
+  //   }
+
+  //   const existingEvent = await Family_event.findById(eventId);
+
+  //   if (!existingEvent) {
+  //     throw new appError(
+  //       "The requested family event was not found.",
+  //       statusCode.NOT_FOUND
+  //     );
+  //   }
+
+  //   const family = await Families.findById(familyId)
+  //     .select("leader.id");
+
+  //   if (!family) {
+  //     throw new appError(
+  //       "The requested family was not found.",
+  //       statusCode.NOT_FOUND
+  //     );
+  //   }
+
+  //   // Verify that the event belongs to the supplied family.
+  //   const existingFamilyId = existingEvent.family?.toString();
+
+  //   if (existingFamilyId !== familyId.toString()) {
+  //     throw new appError(
+  //       "This event does not belong to the selected family.",
+  //       statusCode.FORBIDDEN
+  //     );
+  //   }
+
+  //   // Check whether the authenticated user created the event.
+  //   const isCreator = existingEvent.createdBy?.toString() === userId.toString();
+
+  //   // Check whether the authenticated user is the family leader.
+  //   const isFamilyLeader = family.leader?.id?.toString() === userId.toString();
+
+  //   // Only the event creator or family leader can delete the event.
+  //   if (!isCreator && !isFamilyLeader) {
+  //     throw new appError(
+  //       "You are not authorized to delete this event. Only the event creator or family leader can delete it.",
+  //       statusCode.FORBIDDEN
+  //     );
+  //   }
+
+  //   const deletedEvent = await Family_event.findOneAndDelete({
+  //     _id: eventId,
+  //     family: familyId,
+  //   });
+
+  //   if (!deletedEvent) {
+  //     throw new appError(
+  //       "The event could not be deleted. It may have already been removed.",
+  //       statusCode.NOT_FOUND
+  //     );
+  //   }
+
+  //   return deletedEvent;
+  // },
+
+
+  deleteFamilyEvent: async ({ eventId, familyId, userId }) => {
+    if (!eventId || !familyId || !userId) {
+      throw new appError(
+        "Event ID, family ID, and authenticated user information are required.",
+        statusCode.BAD_REQUEST
+      );
+    }
+
+    if (
+      !mongoose.Types.ObjectId.isValid(eventId) ||
+      !mongoose.Types.ObjectId.isValid(familyId) ||
+      !mongoose.Types.ObjectId.isValid(userId)
+    ) {
+      throw new appError(
+        "Invalid event, family, or user ID.",
+        statusCode.BAD_REQUEST
+      );
+    }
+
+    const existingEvent = await Family_event.findById(eventId);
+
+    if (!existingEvent) {
+      throw new appError(
+        "The requested family event was not found.",
+        statusCode.NOT_FOUND
+      );
+    }
+
+    const family = await Families.findById(familyId)
+      .select("leader.id");
+
+    if (!family) {
+      throw new appError(
+        "The requested family was not found.",
+        statusCode.NOT_FOUND
+      );
+    }
+
+    // Verify that the event belongs to the supplied family.
+    const existingFamilyId = existingEvent.family?.toString();
+
+    if (existingFamilyId !== familyId.toString()) {
+      throw new appError(
+        "This event does not belong to the selected family.",
+        statusCode.FORBIDDEN
+      );
+    }
+
+    // Identify the event creator.
+    const creatorId = existingEvent.createdBy?.toString();
+
+    const isCreator = creatorId === userId.toString();
+
+    // Identify the family leader.
+    const leaderId = family.leader?.id?.toString();
+
+    const isFamilyLeader = leaderId === userId.toString();
+
+    // Only the creator or family leader can delete the event.
+    if (!isCreator && !isFamilyLeader) {
+      throw new appError(
+        "You are not authorized to delete this event. Only the event creator or family leader can delete it.",
+        statusCode.FORBIDDEN
+      );
+    }
+
+    // Save event information before deletion.
+    const eventTitle =
+      existingEvent.title ||
+      (existingEvent.celebrantName
+        ? `${existingEvent.celebrantName}'s Birthday`
+        : "Untitled Event");
+
+    // Identify the person performing the deletion.
+    const deletedByLeader = isFamilyLeader && !isCreator;
+    const deletedByCreator = isCreator;
+
+    // Delete only after authorization.
+    const deletedEvent = await Family_event.findOneAndDelete({
+      _id: eventId,
+      family: familyId,
+    });
+
+    if (!deletedEvent) {
+      throw new appError(
+        "The event could not be deleted. It may have already been removed.",
+        statusCode.NOT_FOUND
+      );
+    }
+
+    // Send the appropriate individual notification after successful deletion.
+    try {
+      if (deletedByLeader && creatorId !== userId.toString()) {
+        await createIndividualNotification({
+          userId: creatorId,
+          senderId: userId,
+          title: "Your Event Was Removed",
+          text: `The family leader has removed your event, "${eventTitle}". Please contact the family leader to understand why it was removed before creating the event again.`,
+          type: "GENERAL",
+          relatedId: null,
+        });
+      }
+
+      if (deletedByCreator && leaderId !== userId.toString()) {
+        await createIndividualNotification({
+          userId: leaderId,
+          senderId: userId,
+          title: "Event Deleted by Creator",
+          text: `"${eventTitle}" was deleted by its creator.`,
+          type: "GENERAL",
+          relatedId: null,
+        });
+      }
+    } catch (notificationError) {
+      // Notification failure must not affect successful event deletion.
+      console.error(
+        "Failed to send event deletion notification:",
+        notificationError
+      );
+    }
+
+    return deletedEvent;
+  },
+
+
 };
 
 export default familyEventServices;
